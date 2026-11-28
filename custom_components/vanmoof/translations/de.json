@@ -80,11 +80,13 @@
     },
     "error": {
       "invalid_auth": "Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort deines VanMoof-Kontos.",
-      "cannot_connect": "Die VanMoof-Cloud ist nicht erreichbar. Sie ist evtl. offline – versuch es erneut oder gib den Schlüssel manuell ein."
+      "cannot_connect": "Die VanMoof-Cloud ist nicht erreichbar. Sie ist evtl. offline – versuch es erneut oder gib den Schlüssel manuell ein.",
+      "missing_credentials": "Das VanMoof-Konto hat für dieses Fahrrad keinen gültigen Verschlüsselungsschlüssel und keine gültige User-Key-ID zurückgegeben."
     },
     "abort": {
       "already_configured": "Dieses Fahrrad ist bereits eingerichtet.",
-      "reauth_successful": "Der Verschlüsselungsschlüssel wurde aktualisiert."
+      "reauth_successful": "Der Verschlüsselungsschlüssel wurde aktualisiert.",
+      "missing_credentials": "Das VanMoof-Konto hat für dieses Fahrrad keinen gültigen Verschlüsselungsschlüssel und keine gültige User-Key-ID zurückgegeben."
     }
   },
   "options": {

@@ -45,12 +45,15 @@ from homeassistant.helpers.selector import (
 from .const import (
     CONF_FRAME_NUMBER,
     CONF_KEY,
+    CONF_KEY_SOURCE,
     CONF_MODEL,
     CONF_PRIORITY,
     CONF_USER_KEY_ID,
     DEFAULT_PRIORITY,
     DEFAULT_SCAN_INTERVAL_MINUTES,
     DOMAIN,
+    KEY_SOURCE_CLOUD,
+    KEY_SOURCE_MANUAL,
     MAX_SCAN_INTERVAL_MINUTES,
     MIN_SCAN_INTERVAL_MINUTES,
     PRIORITIES,
@@ -75,6 +78,7 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
         self._name: str | None = None
         self._key: str | None = None
         self._user_key_id: int | None = None
+        self._key_source: str = KEY_SOURCE_MANUAL
         self._frame_number: str | None = None
         self._model: str | None = None
         self._bikes: list[dict[str, Any]] = []
@@ -144,31 +148,35 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Pick which account bike to add; key comes from the account."""
+        errors: dict[str, str] = {}
         if user_input is not None:
             bike = self._bikes[int(user_input["bike"])]
-            key = bike.get("key") or {}
-            self._key = key.get("encryptionKey")
-            self._user_key_id = key.get("userKeyId")
-            self._frame_number = bike.get("frameNumber")
-            self._model = bike.get("modelName")
-            self._name = self._name or bike.get("name") or bike.get("frameNumber")
+            credentials = self._account_credentials(bike)
+            if credentials is None:
+                errors["base"] = "missing_credentials"
+            else:
+                self._key, self._user_key_id = credentials
+                self._key_source = KEY_SOURCE_CLOUD
+                self._frame_number = bike.get("frameNumber")
+                self._model = bike.get("modelName")
+                self._name = self._name or bike.get("name") or bike.get("frameNumber")
 
-            # From discovery the address is the real advertised one -> use it.
-            if self._address:
-                await self.async_set_unique_id(
-                    self._address, raise_on_progress=False
-                )
-                self._abort_if_unique_id_configured()
-                return self._create_entry()
-            # Otherwise DON'T trust the account MAC (it isn't the BLE address);
-            # have the user pick the actually-advertising device. Keep the
-            # account MAC only as a soft default hint.
-            self._mac_hint = extract_mac(bike)
-            return await self.async_step_pick_device()
+                # From discovery the address is the real advertised one -> use it.
+                if self._address:
+                    await self.async_set_unique_id(
+                        self._address, raise_on_progress=False
+                    )
+                    self._abort_if_unique_id_configured()
+                    return self._create_entry()
+                # The account MAC is only a hint, not the advertising address.
+                self._mac_hint = extract_mac(bike)
+                return await self.async_step_pick_device()
 
         options = {str(i): bike_label(bike) for i, bike in enumerate(self._bikes)}
         schema = vol.Schema({vol.Required("bike"): vol.In(options)})
-        return self.async_show_form(step_id="cloud_pick", data_schema=schema)
+        return self.async_show_form(
+            step_id="cloud_pick", data_schema=schema, errors=errors
+        )
 
     async def async_step_pick_device(
         self, user_input: dict[str, Any] | None = None
@@ -211,6 +219,7 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             self._key = user_input[CONF_KEY]
             self._user_key_id = user_input[CONF_USER_KEY_ID]
+            self._key_source = KEY_SOURCE_MANUAL
             return self._create_entry()
 
         schema = vol.Schema(
@@ -302,6 +311,7 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
                 data_updates={
                     CONF_KEY: user_input[CONF_KEY],
                     CONF_USER_KEY_ID: user_input[CONF_USER_KEY_ID],
+                    CONF_KEY_SOURCE: KEY_SOURCE_MANUAL,
                 },
             )
 
@@ -315,18 +325,39 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def _update_key_from_bike(self, bike: dict[str, Any]) -> ConfigFlowResult:
         """Write the account's key for ``bike`` onto the reauthenticating entry."""
-        key = bike.get("key") or {}
+        credentials = self._account_credentials(bike)
+        if credentials is None:
+            return self.async_abort(reason="missing_credentials")
+        key, user_key_id = credentials
         return self.async_update_reload_and_abort(
             self._get_reauth_entry(),
             data_updates={
-                CONF_KEY: key.get("encryptionKey"),
-                CONF_USER_KEY_ID: key.get("userKeyId"),
+                CONF_KEY: key,
+                CONF_USER_KEY_ID: user_key_id,
+                CONF_KEY_SOURCE: KEY_SOURCE_CLOUD,
                 CONF_FRAME_NUMBER: bike.get("frameNumber"),
                 CONF_MODEL: bike.get("modelName"),
             },
         )
 
     # --- helpers -------------------------------------------------------------
+
+    @staticmethod
+    def _account_credentials(bike: dict[str, Any]) -> tuple[str, int] | None:
+        key = bike.get("key")
+        if not isinstance(key, dict):
+            return None
+        encryption_key = key.get("encryptionKey")
+        user_key_id = key.get("userKeyId")
+        if not isinstance(encryption_key, str) or type(user_key_id) is not int:
+            return None
+        try:
+            key_bytes = bytes.fromhex(encryption_key)
+        except ValueError:
+            return None
+        if len(key_bytes) not in (16, 24, 32) or not 0 <= user_key_id <= 255:
+            return None
+        return encryption_key, user_key_id
 
     def _ble_picker_schema(self) -> vol.Schema:
         """Build a device picker, VanMoof bikes first, with sensible fallback."""
@@ -362,6 +393,7 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_ADDRESS: self._address,
                 CONF_KEY: self._key,
                 CONF_USER_KEY_ID: self._user_key_id,
+                CONF_KEY_SOURCE: self._key_source,
                 CONF_FRAME_NUMBER: self._frame_number,
                 CONF_MODEL: self._model,
             },

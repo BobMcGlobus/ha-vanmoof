@@ -80,11 +80,13 @@
     },
     "error": {
       "invalid_auth": "Login failed. Check your VanMoof email and password.",
-      "cannot_connect": "Couldn't reach the VanMoof cloud. It may be down — try again, or use manual key entry."
+      "cannot_connect": "Couldn't reach the VanMoof cloud. It may be down — try again, or use manual key entry.",
+      "missing_credentials": "The VanMoof account did not return a valid encryption key and user key ID for this bike."
     },
     "abort": {
       "already_configured": "This bike is already set up.",
-      "reauth_successful": "The encryption key was updated."
+      "reauth_successful": "The encryption key was updated.",
+      "missing_credentials": "The VanMoof account did not return a valid encryption key and user key ID for this bike."
     }
   },
   "options": {

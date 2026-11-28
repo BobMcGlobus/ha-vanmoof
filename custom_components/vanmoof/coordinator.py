@@ -29,21 +29,18 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_FRAME_NUMBER,
     CONF_KEY,
+    CONF_KEY_SOURCE,
     CONF_MODEL,
     CONF_PRIORITY,
     CONF_USER_KEY_ID,
     DEFAULT_PRIORITY,
     DEFAULT_SCAN_INTERVAL_MINUTES,
     DOMAIN,
+    KEY_SOURCE_CLOUD,
     PRESENCE_GRACE_SECONDS,
 )
 from .pymoof_vendor.clients.sx3 import BellTone, LockState, Sound, SX3Client
 
-# Escalate to a reauth flow only after this many consecutive failures that
-# happen *after* a successful connection AND before the entry has ever polled
-# successfully. Set high so a flaky connection at setup (incomplete GATT
-# discovery, proxy contention) doesn't get mistaken for a bad key; a genuinely
-# wrong key keeps failing and still surfaces eventually.
 _AUTH_FAILURE_THRESHOLD = 5
 
 # Back off polling after this many consecutive failed cycles, doubling the
@@ -108,15 +105,12 @@ class VanMoofCoordinator(DataUpdateCoordinator[VanMoofData]):
         self.address: str = entry.data[CONF_ADDRESS]
         self._key: str = entry.data[CONF_KEY]
         self._user_key_id: int = entry.data[CONF_USER_KEY_ID]
+        self._key_trusted = entry.data.get(CONF_KEY_SOURCE) == KEY_SOURCE_CLOUD
         # From the cloud account at setup; the BLE read is unreliable.
         self.frame_number: str | None = entry.data.get(CONF_FRAME_NUMBER)
         self.model: str | None = entry.data.get(CONF_MODEL)
         self._post_connect_failures = 0
         self._failures = 0
-        # Once a poll has ever succeeded, the key is proven correct, so later
-        # post-connect failures are transient (never a bad key) and must NOT
-        # trigger reauth. Reauth stays reserved for a genuinely wrong key at
-        # setup (before any success).
         self._had_success = False
         # When the last poll succeeded; sensors use it to keep showing a stale
         # value for a bounded window (e.g. battery/gear for 2h) before going
@@ -233,10 +227,9 @@ class VanMoofCoordinator(DataUpdateCoordinator[VanMoofData]):
                 # authenticate() returns silently), but so does a one-off glitch.
                 await self._clear_cache(client)
                 self._post_connect_failures += 1
-                # Only a bike that has NEVER polled successfully can have a bad
-                # key; once proven, treat everything as transient.
                 if (
-                    not self._had_success
+                    not self._key_trusted
+                    and not self._had_success
                     and self._post_connect_failures >= _AUTH_FAILURE_THRESHOLD
                 ):
                     raise ConfigEntryAuthFailed(

@@ -26,9 +26,7 @@ It exposes:
 
 Device info carries the frame number (serial), model, and firmware version.
 
-The **poll interval** is adjustable per bike (integration → *Configure*). A wrong
-encryption key triggers a **re-authentication** prompt instead of a silent retry
-loop.
+The **poll interval** is adjustable per bike (integration → *Configure*).
 
 Under the hood it wraps a vendored slice of
 [`pymoof`](https://github.com/quantsini/pymoof) and uses Home Assistant's own
@@ -144,6 +142,15 @@ Known rough edges:
   or `error=133` on every poll. The integration clears its service cache and
   retries automatically; if it stays stuck, wake/ride the bike or power-cycle it
   (and restart the ESPHome proxy if you use one).
+- **Authentication errors can resemble Bluetooth failures.** For manually
+  entered keys, five post-handshake operation failures can trigger re-authentication
+  before the first successful poll since the integration loaded. Immediate
+  retries count as separate failures, and connection timeouts do not reset the
+  count. This is a heuristic: Bluetooth faults can also trigger it, so check the
+  connection before replacing the key.
+  Keys obtained through VanMoof login are trusted and never trigger this prompt.
+  For bikes added before the key source was recorded, the heuristic remains
+  active until the next successful re-authentication through VanMoof login.
 - **Active ESPHome proxies**: an ESP32-S3/C3 is noticeably flakier than a classic
   ESP32 for *active* (connectable) proxying.
 - **Icon needs HA ≥ 2026.3** — the integration ships its own brand images
@@ -194,11 +201,11 @@ Weekly resets Monday, monthly/yearly on the 1st by default (tunable per meter).
   If you want faster lock response or live speed, switch to a persistent
   connection + GATT notifications and drop the poll — the coordinator's
   `_with_client` is the single place to change.
-- **`authenticate()` fails silently.** pymoof's `authenticate()` returns even
-  on a bad key; the first read (`get_battery_level`) is what raises. A wrong key
-  therefore currently surfaces as a repeating `UpdateFailed`/`ConfigEntryNotReady`
-  retry loop rather than a clean auth error. If you want a reauth flow, raise
-  `ConfigEntryAuthFailed` from `_with_client` on the first-read failure.
+- **`authenticate()` fails silently.** pymoof's `authenticate()` can return even
+  with a bad key; a subsequent read can fail, but the same error can also result
+  from a Bluetooth problem. For manually entered keys, repeated post-handshake
+  failures can request re-authentication before the first successful poll.
+  Account keys do not trigger this heuristic.
 - **`pymoof` is vendored, not a requirement.** The published `pymoof` pins
   `bleak<0.15` and `cryptography<37`, which conflict with Home Assistant's own
   (much newer) versions — installing it makes HA's requirement step fail (a

@@ -9,6 +9,9 @@ DOMAIN = "vanmoof"
 # CONF_ADDRESS is imported from homeassistant.const where needed.
 CONF_KEY = "key"
 CONF_USER_KEY_ID = "user_key_id"
+CONF_KEY_SOURCE = "key_source"
+KEY_SOURCE_CLOUD = "cloud"
+KEY_SOURCE_MANUAL = "manual"
 # Stored from the cloud account at setup (the BLE FRAME_NUMBER read returns
 # "Invalid Handle" on some firmware, so we don't rely on it).
 CONF_FRAME_NUMBER = "frame_number"
