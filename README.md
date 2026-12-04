@@ -1,10 +1,12 @@
 # VanMoof S3/X3 — Home Assistant integration
 
+<!-- ha-marketplace:exclude-start -->
 [![Validate](https://github.com/BobMcGlobus/ha-vanmoof/actions/workflows/validate.yml/badge.svg)](https://github.com/BobMcGlobus/ha-vanmoof/actions/workflows/validate.yml)
 [![hacs](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
 [![release](https://img.shields.io/github/v/release/BobMcGlobus/ha-vanmoof)](https://github.com/BobMcGlobus/ha-vanmoof/releases)
+<!-- ha-marketplace:exclude-end -->
 
-A **standalone** HACS custom integration for the VanMoof S3/X3, talking to the
+A **standalone** custom integration for the VanMoof S3/X3, talking to the
 bike directly over BLE from Home Assistant — no Pi bridge, no MQTT layer.
 
 It exposes:
@@ -56,12 +58,22 @@ Translations: English, German, Dutch.
 
 ## Install
 
-**HACS (custom repository)**
+<!-- ha-marketplace:exclude-start -->
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=BobMcGlobus&repository=ha-vanmoof&category=integration)
+
+**Marketplace (Home Assistant 2026.11 and newer)**
+Click the badge above and install *VanMoof S3/X3*. If your Home Assistant
+doesn't know the repository yet, it offers to add it first.
+
+**HACS (Home Assistant before 2026.11)**
 1. HACS → ⋮ → *Custom repositories* → add `https://github.com/BobMcGlobus/ha-vanmoof`, category *Integration*.
 2. Install *VanMoof S3/X3*, restart HA.
 
 **Manual**
 Copy `custom_components/vanmoof/` into `<config>/custom_components/`, restart HA.
+<!-- ha-marketplace:exclude-end -->
+
+Requires Home Assistant 2025.3 or newer (2026.3 or newer for the icon).
 
 Then: *Settings → Devices & Services → Add Integration → VanMoof*, and pick one
 of the two setup paths below.

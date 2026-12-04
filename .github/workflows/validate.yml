@@ -25,6 +25,5 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # The brand (logo/icon) lives in home-assistant/brands and isn't
-          # submitted yet; drop this ignore once the brands PR is merged.
-          ignore: brands
+          # No ignores: the Marketplace catalog only accepts a clean run. The
+          # brand check is satisfied by custom_components/vanmoof/brand/.
