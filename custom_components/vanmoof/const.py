@@ -12,6 +12,9 @@ CONF_USER_KEY_ID = "user_key_id"
 CONF_KEY_SOURCE = "key_source"
 KEY_SOURCE_CLOUD = "cloud"
 KEY_SOURCE_MANUAL = "manual"
+# Fingerprint of the key + user key id that last completed a poll. A key that
+# has worked once is never treated as wrong again (see coordinator).
+CONF_VERIFIED_KEY = "verified_key"
 # Stored from the cloud account at setup (the BLE FRAME_NUMBER read returns
 # "Invalid Handle" on some firmware, so we don't rely on it).
 CONF_FRAME_NUMBER = "frame_number"

@@ -72,6 +72,7 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle setup of a VanMoof bike."""
 
     VERSION = 1
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         self._address: str | None = None

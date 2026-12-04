@@ -12,6 +12,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+import hashlib
 import logging
 from typing import TypeVar
 
@@ -33,6 +34,7 @@ from .const import (
     CONF_MODEL,
     CONF_PRIORITY,
     CONF_USER_KEY_ID,
+    CONF_VERIFIED_KEY,
     DEFAULT_PRIORITY,
     DEFAULT_SCAN_INTERVAL_MINUTES,
     DOMAIN,
@@ -41,6 +43,11 @@ from .const import (
 )
 from .pymoof_vendor.clients.sx3 import BellTone, LockState, Sound, SX3Client
 
+# Escalate to a reauth flow only after this many consecutive failures that
+# happen *after* a successful connection, and only for a key that has never
+# worked. Set high so a flaky connection at setup (incomplete GATT discovery,
+# proxy contention) doesn't get mistaken for a bad key; a genuinely wrong key
+# keeps failing and still surfaces eventually.
 _AUTH_FAILURE_THRESHOLD = 5
 
 # Back off polling after this many consecutive failed cycles, doubling the
@@ -54,6 +61,11 @@ _LOGGER = logging.getLogger(__name__)
 _T = TypeVar("_T")
 
 type VanMoofConfigEntry = ConfigEntry[VanMoofCoordinator]
+
+
+def key_fingerprint(key: str, user_key_id: int) -> str:
+    """Short, one-way tag of a key, to tell whether *this* key has worked."""
+    return hashlib.sha256(f"{key}:{user_key_id}".encode()).hexdigest()[:16]
 
 
 class _StaleGattError(UpdateFailed):
@@ -105,13 +117,24 @@ class VanMoofCoordinator(DataUpdateCoordinator[VanMoofData]):
         self.address: str = entry.data[CONF_ADDRESS]
         self._key: str = entry.data[CONF_KEY]
         self._user_key_id: int = entry.data[CONF_USER_KEY_ID]
-        self._key_trusted = entry.data.get(CONF_KEY_SOURCE) == KEY_SOURCE_CLOUD
+        self._fingerprint = key_fingerprint(self._key, self._user_key_id)
+        # A trusted key never triggers reauth: one from the account, or one that
+        # has completed a poll before. VanMoof keys are static, so once proven,
+        # every later post-connect failure is transient (a sleeping bike, a
+        # wedged module), never a bad key. The proof lives in the entry, so a
+        # restart or the reload after a reauth doesn't throw it away (#3).
+        self._key_trusted = (
+            entry.data.get(CONF_KEY_SOURCE) == KEY_SOURCE_CLOUD
+            or entry.data.get(CONF_VERIFIED_KEY) == self._fingerprint
+        )
         # From the cloud account at setup; the BLE read is unreliable.
         self.frame_number: str | None = entry.data.get(CONF_FRAME_NUMBER)
         self.model: str | None = entry.data.get(CONF_MODEL)
         self._post_connect_failures = 0
         self._failures = 0
-        self._had_success = False
+        # Options this coordinator was built with; the update listener only
+        # reloads when they change, not when we record a verified key.
+        self.options = dict(entry.options)
         # When the last poll succeeded; sensors use it to keep showing a stale
         # value for a bounded window (e.g. battery/gear for 2h) before going
         # unavailable.
@@ -137,7 +160,12 @@ class VanMoofCoordinator(DataUpdateCoordinator[VanMoofData]):
                 self._back_off()
             raise
         self._failures = 0
-        self._had_success = True
+        if self.entry.data.get(CONF_VERIFIED_KEY) != self._fingerprint:
+            self._key_trusted = True
+            self.hass.config_entries.async_update_entry(
+                self.entry,
+                data={**self.entry.data, CONF_VERIFIED_KEY: self._fingerprint},
+            )
         self.last_success_time = dt_util.utcnow()
         self._restore_interval()
         return data
@@ -229,7 +257,6 @@ class VanMoofCoordinator(DataUpdateCoordinator[VanMoofData]):
                 self._post_connect_failures += 1
                 if (
                     not self._key_trusted
-                    and not self._had_success
                     and self._post_connect_failures >= _AUTH_FAILURE_THRESHOLD
                 ):
                     raise ConfigEntryAuthFailed(

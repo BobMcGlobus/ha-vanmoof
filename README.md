@@ -154,15 +154,15 @@ Known rough edges:
   or `error=133` on every poll. The integration clears its service cache and
   retries automatically; if it stays stuck, wake/ride the bike or power-cycle it
   (and restart the ESPHome proxy if you use one).
-- **Authentication errors can resemble Bluetooth failures.** For manually
-  entered keys, five post-handshake operation failures can trigger re-authentication
-  before the first successful poll since the integration loaded. Immediate
-  retries count as separate failures, and connection timeouts do not reset the
-  count. This is a heuristic: Bluetooth faults can also trigger it, so check the
-  connection before replacing the key.
-  Keys obtained through VanMoof login are trusted and never trigger this prompt.
-  For bikes added before the key source was recorded, the heuristic remains
-  active until the next successful re-authentication through VanMoof login.
+- **A wrong key and a sleeping bike look alike over Bluetooth.** Both make the
+  reads after the handshake fail. So the integration only asks you to
+  re-authenticate a key that has **never worked**: one you entered by hand, after
+  five such failures in a row before its first successful poll. A key from your
+  VanMoof account, or one that has completed a poll once, is never questioned
+  again, also not after a restart
+  ([#3](https://github.com/BobMcGlobus/ha-vanmoof/issues/3)). If the prompt
+  does show up for a key you know is right, wake the bike and press Refresh
+  before replacing anything.
 - **Active ESPHome proxies**: an ESP32-S3/C3 is noticeably flakier than a classic
   ESP32 for *active* (connectable) proxying.
 - **Icon needs HA ≥ 2026.3** — the integration ships its own brand images
@@ -213,11 +213,11 @@ Weekly resets Monday, monthly/yearly on the 1st by default (tunable per meter).
   If you want faster lock response or live speed, switch to a persistent
   connection + GATT notifications and drop the poll — the coordinator's
   `_with_client` is the single place to change.
-- **`authenticate()` fails silently.** pymoof's `authenticate()` can return even
-  with a bad key; a subsequent read can fail, but the same error can also result
-  from a Bluetooth problem. For manually entered keys, repeated post-handshake
-  failures can request re-authentication before the first successful poll.
-  Account keys do not trigger this heuristic.
+- **`authenticate()` fails silently.** pymoof's `authenticate()` returns even
+  with a bad key; the reads after it are what fail, and they fail the same way
+  when the bike is asleep or the proxy is flaky. Hence the rule above: only a
+  key that has never completed a poll can trigger reauth, and the entry stores
+  a fingerprint of the key once it has (so the proof survives restarts).
 - **`pymoof` is vendored, not a requirement.** The published `pymoof` pins
   `bleak<0.15` and `cryptography<37`, which conflict with Home Assistant's own
   (much newer) versions — installing it makes HA's requirement step fail (a

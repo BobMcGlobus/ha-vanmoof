@@ -31,7 +31,7 @@ class BluetoothFailureTests(unittest.IsolatedAsyncioTestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def make_bike(self, source):
+    def make_bike(self, source, verified_key=None):
         entry = Mock()
         entry.data = {
             coordinator.CONF_ADDRESS: "AA:BB:CC:DD:EE:FF",
@@ -40,6 +40,8 @@ class BluetoothFailureTests(unittest.IsolatedAsyncioTestCase):
         }
         if source is not None:
             entry.data[coordinator.CONF_KEY_SOURCE] = source
+        if verified_key is not None:
+            entry.data[coordinator.CONF_VERIFIED_KEY] = verified_key
         entry.options = {}
         with patch.object(
             coordinator.DataUpdateCoordinator, "__init__", return_value=None
@@ -94,3 +96,35 @@ class BluetoothFailureTests(unittest.IsolatedAsyncioTestCase):
         action.side_effect = None
         action.return_value = "bike data"
         self.assertEqual(await bike._with_client(action), "bike data")
+
+    async def test_key_that_worked_before_a_restart_never_reauthenticates(self):
+        # Issue #3: a bike asleep after a restart must not look like a wrong key.
+        bike = self.make_bike(
+            "manual", verified_key=coordinator.key_fingerprint("key", 1)
+        )
+        action = AsyncMock(side_effect=BleakError("Unlikely error"))
+        for _ in range(6):
+            with self.assertRaisesRegex(UpdateFailed, "Unlikely error"):
+                await bike._with_client(action)
+
+    async def test_first_successful_poll_records_the_key(self):
+        bike = self.make_bike("manual")
+        bike._read_all = AsyncMock(return_value=Mock())
+        await bike._async_update_data()
+        update = bike.hass.config_entries.async_update_entry
+        update.assert_called_once()
+        self.assertEqual(
+            update.call_args.kwargs["data"][coordinator.CONF_VERIFIED_KEY],
+            coordinator.key_fingerprint("key", 1),
+        )
+
+    async def test_a_different_key_has_to_prove_itself_again(self):
+        bike = self.make_bike(
+            "manual", verified_key=coordinator.key_fingerprint("old key", 1)
+        )
+        action = AsyncMock(side_effect=BleakError("Unlikely error"))
+        for _ in range(2):
+            with self.assertRaises(UpdateFailed):
+                await bike._with_client(action)
+        with self.assertRaises(ConfigEntryAuthFailed):
+            await bike._with_client(action)
