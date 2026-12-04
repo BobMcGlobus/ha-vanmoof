@@ -6,10 +6,16 @@
       "service_uuid": "6acc5540-e631-4069-944d-b8ca7598ad50"
     }
   ],
+  "categories": [
+    "vehicles_transport.bikes_scooters"
+  ],
   "codeowners": [
     "@BobMcGlobus"
   ],
   "config_flow": true,
+  "connectivity": [
+    "bluetooth"
+  ],
   "dependencies": [
     "bluetooth_adapters"
   ],
