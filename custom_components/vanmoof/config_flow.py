@@ -225,7 +225,9 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
 
         schema = vol.Schema(
             {
-                vol.Required(CONF_KEY): str,
+                vol.Required(CONF_KEY): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
                 vol.Required(CONF_USER_KEY_ID): vol.Coerce(int),
             }
         )
@@ -318,7 +320,9 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
 
         schema = vol.Schema(
             {
-                vol.Required(CONF_KEY): str,
+                vol.Required(CONF_KEY): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
                 vol.Required(CONF_USER_KEY_ID): vol.Coerce(int),
             }
         )

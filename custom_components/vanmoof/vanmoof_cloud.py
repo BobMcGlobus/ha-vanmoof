@@ -72,9 +72,12 @@ async def _async_fetch_bikes(
     except ValueError as err:
         raise VanMoofCloudError(f"authenticate returned non-JSON: {err}") from err
 
+    # Never put a response body into an exception or the log: getCustomerData
+    # carries the encryption key of every bike on the account, plus the
+    # owner's personal details.
     token = auth.get("token") if isinstance(auth, dict) else None
     if not token:
-        raise VanMoofAuthError(f"no token in response: {auth}")
+        raise VanMoofAuthError(f"login rejected (HTTP {resp.status})")
 
     try:
         async with asyncio.timeout(_TIMEOUT):
@@ -91,15 +94,21 @@ async def _async_fetch_bikes(
 
     bikes = (data.get("data") or {}).get("bikeDetails") if isinstance(data, dict) else None
     if not bikes:
-        raise VanMoofCloudError(f"no bikes in account data: {data}")
+        raise VanMoofCloudError(f"the account returned no bikes (HTTP {resp.status})")
     # The account list comes straight from the API on every login; log what it
     # returned so a stale/incomplete list can be told apart from a UI problem.
+    # Names and the last 4 characters of the frame number are enough for that.
     _LOGGER.debug(
         "VanMoof account returned %d bike(s): %s",
         len(bikes),
-        [(b.get("name"), b.get("frameNumber")) for b in bikes],
+        [(b.get("name"), _tail(b.get("frameNumber"))) for b in bikes],
     )
     return bikes
+
+
+def _tail(value: Any) -> str | None:
+    """Mask all but the last 4 characters, e.g. for a frame number in a log."""
+    return f"…{str(value)[-4:]}" if value else None
 
 
 def extract_mac(bike: dict[str, Any]) -> str | None:
