@@ -93,6 +93,23 @@ def is_vanmoof_bike(hass: HomeAssistant, info: BluetoothServiceInfoBleak) -> boo
     return name.upper().startswith(_BIKE_NAME_PREFIXES)
 
 
+def _clean_credentials(key: Any, user_key_id: Any) -> tuple[str, int] | None:
+    """Return the key (without stray whitespace) and key id, or None if unusable.
+
+    The key has to be a hex AES key, and the key id is sent as a single byte.
+    """
+    if not isinstance(key, str) or type(user_key_id) is not int:
+        return None
+    key = "".join(key.split())
+    try:
+        key_bytes = bytes.fromhex(key)
+    except ValueError:
+        return None
+    if len(key_bytes) not in (16, 24, 32) or not 0 <= user_key_id <= 255:
+        return None
+    return key, user_key_id
+
+
 class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle setup of a VanMoof bike."""
 
@@ -244,11 +261,17 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Collect the bike's encryption key and user key id manually."""
+        errors: dict[str, str] = {}
         if user_input is not None:
-            self._key = user_input[CONF_KEY]
-            self._user_key_id = user_input[CONF_USER_KEY_ID]
-            self._key_source = KEY_SOURCE_MANUAL
-            return self._create_entry()
+            credentials = _clean_credentials(
+                user_input[CONF_KEY], user_input[CONF_USER_KEY_ID]
+            )
+            if credentials is None:
+                errors["base"] = "invalid_key"
+            else:
+                self._key, self._user_key_id = credentials
+                self._key_source = KEY_SOURCE_MANUAL
+                return self._create_entry()
 
         schema = vol.Schema(
             {
@@ -258,7 +281,9 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_USER_KEY_ID): vol.Coerce(int),
             }
         )
-        return self.async_show_form(step_id="credentials", data_schema=schema)
+        return self.async_show_form(
+            step_id="credentials", data_schema=schema, errors=errors
+        )
 
     # --- reauth --------------------------------------------------------------
 
@@ -335,15 +360,23 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Let the user supply a corrected encryption key + user key id."""
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_update_reload_and_abort(
-                self._get_reauth_entry(),
-                data_updates={
-                    CONF_KEY: user_input[CONF_KEY],
-                    CONF_USER_KEY_ID: user_input[CONF_USER_KEY_ID],
-                    CONF_KEY_SOURCE: KEY_SOURCE_MANUAL,
-                },
+            credentials = _clean_credentials(
+                user_input[CONF_KEY], user_input[CONF_USER_KEY_ID]
             )
+            if credentials is None:
+                errors["base"] = "invalid_key"
+            else:
+                key, user_key_id = credentials
+                return self.async_update_reload_and_abort(
+                    self._get_reauth_entry(),
+                    data_updates={
+                        CONF_KEY: key,
+                        CONF_USER_KEY_ID: user_key_id,
+                        CONF_KEY_SOURCE: KEY_SOURCE_MANUAL,
+                    },
+                )
 
         schema = vol.Schema(
             {
@@ -353,7 +386,9 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_USER_KEY_ID): vol.Coerce(int),
             }
         )
-        return self.async_show_form(step_id="reauth_manual", data_schema=schema)
+        return self.async_show_form(
+            step_id="reauth_manual", data_schema=schema, errors=errors
+        )
 
     def _update_key_from_bike(self, bike: dict[str, Any]) -> ConfigFlowResult:
         """Write the account's key for ``bike`` onto the reauthenticating entry."""
@@ -379,17 +414,7 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
         key = bike.get("key")
         if not isinstance(key, dict):
             return None
-        encryption_key = key.get("encryptionKey")
-        user_key_id = key.get("userKeyId")
-        if not isinstance(encryption_key, str) or type(user_key_id) is not int:
-            return None
-        try:
-            key_bytes = bytes.fromhex(encryption_key)
-        except ValueError:
-            return None
-        if len(key_bytes) not in (16, 24, 32) or not 0 <= user_key_id <= 255:
-            return None
-        return encryption_key, user_key_id
+        return _clean_credentials(key.get("encryptionKey"), key.get("userKeyId"))
 
     def _ble_picker_schema(self) -> vol.Schema:
         """Build a device picker, VanMoof bikes first, with sensible fallback."""

@@ -128,3 +128,12 @@ class BluetoothFailureTests(unittest.IsolatedAsyncioTestCase):
                 await bike._with_client(action)
         with self.assertRaises(ConfigEntryAuthFailed):
             await bike._with_client(action)
+
+    async def test_failed_disconnect_keeps_the_result_and_frees_presence(self):
+        bike = self.make_bike("cloud")
+        for error in (BleakError("not connected"), TimeoutError()):
+            with self.subTest(error=error):
+                self.client.disconnect.side_effect = error
+                result = await bike._with_client(AsyncMock(return_value="data"))
+                self.assertEqual(result, "data")
+                self.assertFalse(bike.connection_active)

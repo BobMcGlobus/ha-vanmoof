@@ -32,7 +32,7 @@ class CredentialSourceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data[CONF_KEY_SOURCE], KEY_SOURCE_CLOUD)
         self.assertEqual(data[CONF_USER_KEY_ID], 0)
 
-        await flow.async_step_credentials({CONF_KEY: "key", CONF_USER_KEY_ID: 1})
+        await flow.async_step_credentials({CONF_KEY: "ab" * 16, CONF_USER_KEY_ID: 1})
         data = flow.async_create_entry.call_args.kwargs["data"]
         self.assertEqual(data[CONF_KEY_SOURCE], KEY_SOURCE_MANUAL)
 
@@ -46,7 +46,7 @@ class CredentialSourceTests(unittest.IsolatedAsyncioTestCase):
         updates = flow.async_update_reload_and_abort.call_args.kwargs["data_updates"]
         self.assertEqual(updates[CONF_KEY_SOURCE], KEY_SOURCE_CLOUD)
 
-        await flow.async_step_reauth_manual({CONF_KEY: "key", CONF_USER_KEY_ID: 1})
+        await flow.async_step_reauth_manual({CONF_KEY: "ab" * 16, CONF_USER_KEY_ID: 1})
         updates = flow.async_update_reload_and_abort.call_args.kwargs["data_updates"]
         self.assertEqual(updates[CONF_KEY_SOURCE], KEY_SOURCE_MANUAL)
 
@@ -92,3 +92,31 @@ class CredentialSourceTests(unittest.IsolatedAsyncioTestCase):
         args = flow.async_update_reload_and_abort.call_args
         self.assertIs(args.args[0], entry)
         self.assertEqual(args.kwargs["data_updates"][CONF_KEY_SOURCE], KEY_SOURCE_CLOUD)
+
+    async def test_manual_key_is_checked_before_it_is_stored(self):
+        flow = VanMoofConfigFlow()
+        flow._address = "AA:BB:CC:DD:EE:FF"
+        flow._get_reauth_entry = Mock(return_value=Mock())
+        flow.async_create_entry = Mock()
+        flow.async_update_reload_and_abort = Mock()
+        flow.async_show_form = Mock()
+        steps = (flow.async_step_credentials, flow.async_step_reauth_manual)
+
+        bad = (("not a key", 1), ("ab" * 15, 1), ("ab" * 16, 256), ("ab" * 16, -1))
+        for step in steps:
+            for key, key_id in bad:
+                with self.subTest(step=step.__name__, key=key, key_id=key_id):
+                    flow.async_show_form.reset_mock()
+                    await step({CONF_KEY: key, CONF_USER_KEY_ID: key_id})
+                    self.assertEqual(
+                        flow.async_show_form.call_args.kwargs["errors"],
+                        {"base": "invalid_key"},
+                    )
+        flow.async_create_entry.assert_not_called()
+        flow.async_update_reload_and_abort.assert_not_called()
+
+        # Whitespace from copy and paste is dropped.
+        pasted = {CONF_KEY: f" {'ab' * 16}\n", CONF_USER_KEY_ID: 1}
+        await flow.async_step_credentials(pasted)
+        data = flow.async_create_entry.call_args.kwargs["data"]
+        self.assertEqual(data[CONF_KEY], "ab" * 16)

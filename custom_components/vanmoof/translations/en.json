@@ -81,7 +81,8 @@
     "error": {
       "invalid_auth": "Login failed. Check your VanMoof email and password.",
       "cannot_connect": "Couldn't reach the VanMoof cloud. It may be down — try again, or use manual key entry.",
-      "missing_credentials": "The VanMoof account did not return a valid encryption key and user key ID for this bike."
+      "missing_credentials": "The VanMoof account did not return a valid encryption key and user key ID for this bike.",
+      "invalid_key": "That isn't a valid key. The encryption key is 32 hex characters (0-9, a-f), and the user key id is a number from 0 to 255."
     },
     "abort": {
       "already_configured": "This bike is already set up.",

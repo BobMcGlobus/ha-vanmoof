@@ -81,7 +81,8 @@
     "error": {
       "invalid_auth": "Inloggen mislukt. Controleer je VanMoof-e-mail en wachtwoord.",
       "cannot_connect": "Kan de VanMoof-cloud niet bereiken. Mogelijk offline — probeer opnieuw of voer de sleutel handmatig in.",
-      "missing_credentials": "Het VanMoof-account heeft geen geldige encryptiesleutel en user key id voor deze fiets teruggegeven."
+      "missing_credentials": "Het VanMoof-account heeft geen geldige encryptiesleutel en user key id voor deze fiets teruggegeven.",
+      "invalid_key": "Dat is geen geldige sleutel. 'Encryptiesleutel' bestaat uit 32 hex-tekens (0-9, a-f), 'User key id' is een getal van 0 tot 255."
     },
     "abort": {
       "already_configured": "Deze fiets is al ingesteld.",

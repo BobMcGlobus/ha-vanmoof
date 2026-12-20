@@ -303,8 +303,16 @@ class VanMoofCoordinator(DataUpdateCoordinator[VanMoofData]):
             self._post_connect_failures = 0
             return result
         finally:
-            await client.disconnect()
-            self.connection_active = False
+            try:
+                await client.disconnect()
+            except (BleakError, TimeoutError) as err:
+                # Typically the bike rode off mid-session. What was read is
+                # still good, so don't fail the poll over it.
+                _LOGGER.debug("disconnect failed: %s", err)
+            finally:
+                # Always clear this, or the presence sensor keeps ignoring that
+                # the bike is gone.
+                self.connection_active = False
 
     async def _clear_cache(self, client: BleakClientWithServiceCache) -> None:
         """Drop the cached GATT table so the next connect rediscovers services.
