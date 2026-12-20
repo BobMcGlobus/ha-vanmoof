@@ -36,8 +36,15 @@ class VanMoofLock(VanMoofEntity, LockEntity):
     def is_locked(self) -> bool | None:
         if (data := self.coordinator.data) is None:
             return None
-        # AWAITING_UNLOCK (0x02) reports as not-locked; only 0x01 is locked.
-        return data.lock_state == LockState.LOCKED
+        # AWAITING_UNLOCK (unlocking, or the PIN being entered) is not open yet:
+        # the bike locks again if nobody rolls it off the lock pin.
+        return data.lock_state != LockState.UNLOCKED
+
+    @property
+    def is_unlocking(self) -> bool | None:
+        if (data := self.coordinator.data) is None:
+            return None
+        return data.lock_state == LockState.AWAITING_UNLOCK
 
     async def async_lock(self, **kwargs: Any) -> None:
         await self.coordinator.async_set_lock(locked=True)

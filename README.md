@@ -13,7 +13,8 @@ It exposes:
 
 - `sensor.*` — battery %, odometer (km, total_increasing), current speed (km/h),
   current gear, plus diagnostics: module (anti-theft) battery %, frame number
-- `lock.*` — the bike's digital lock (lock / unlock; locking connects immediately)
+- `lock.*` — the bike's digital lock (lock / unlock). After an unlock, roll the
+  bike a little so the lock pin releases; until then it shows as *unlocking*.
 - `binary_sensor.*` — **In range**: passive presence from BLE advertisements
   (any adapter/proxy), so it flips off shortly after the bike leaves range —
   handy for arrival and departure / theft automations, independent of polling.
@@ -146,15 +147,19 @@ Writes, checked on a real S3 by setting each value and watching the bike:
 
 | Control | Checked |
 |---|---|
-| Lock / unlock | ✅ |
-| Light | ✅ Off turns the light off. Auto and Always on both light it in the dark; telling them apart needs daylight (pending). |
-| Assist level | not yet |
-| Bell button | not yet |
-| Bell tone | not yet |
+| Lock | ✅ |
+| Unlock | not yet (did nothing before 0.18.0, see below) |
+| Light (auto / always on / off) | ✅ |
+| Assist level | ✅ |
+| Bell button | ✅ |
+| Bell tone | ✅ |
 
 The light values (0 auto, 1 always on, 2 off) are the same ones
 [VanMoofKit](https://github.com/SvenTiigi/VanMoofKit) uses. Versions before
 0.18.0 had them mixed up: *On* actually switched the light off.
+
+Versions before 0.18.0 also sent the wrong value to unlock (0, which only wakes
+the bike, instead of 2).
 
 Known rough edges:
 

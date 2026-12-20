@@ -22,8 +22,9 @@ from bleak_retry_connector import BleakClientWithServiceCache, establish_connect
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, CONF_SCAN_INTERVAL
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -55,6 +56,12 @@ _AUTH_FAILURE_THRESHOLD = 5
 # minutes (which tends to keep it wedged) without giving up on it.
 _FAILURES_BEFORE_BACKOFF = 3
 _MAX_BACKOFF_INTERVAL = timedelta(minutes=60)
+
+# While an unlock is in progress the bike reports neither locked nor unlocked.
+# Look again soon instead of showing that until the next regular poll, but give
+# up after a few tries so a bike stuck there isn't polled (and kept awake).
+_UNLOCK_RECHECK_SECONDS = 15
+_MAX_UNLOCK_RECHECKS = 4
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -147,6 +154,9 @@ class VanMoofCoordinator(DataUpdateCoordinator[VanMoofData]):
         # True while a BLE session is open. The bike stops advertising while it
         # is connected, so the presence sensor must not read that as "gone".
         self.connection_active = False
+        self._unlock_rechecks = 0
+        self._cancel_unlock_recheck: CALLBACK_TYPE | None = None
+        entry.async_on_unload(self._async_cancel_unlock_recheck)
 
     async def _async_update_data(self) -> VanMoofData:
         try:
@@ -168,7 +178,33 @@ class VanMoofCoordinator(DataUpdateCoordinator[VanMoofData]):
             )
         self.last_success_time = dt_util.utcnow()
         self._restore_interval()
+        self._async_schedule_unlock_recheck(data.lock_state)
         return data
+
+    @callback
+    def _async_schedule_unlock_recheck(self, lock_state: LockState) -> None:
+        """Poll again shortly if the bike is still busy unlocking."""
+        self._async_cancel_unlock_recheck()
+        if lock_state is not LockState.AWAITING_UNLOCK:
+            self._unlock_rechecks = 0
+            return
+        if self._unlock_rechecks >= _MAX_UNLOCK_RECHECKS:
+            return
+        self._unlock_rechecks += 1
+
+        async def _recheck(_now: datetime) -> None:
+            self._cancel_unlock_recheck = None
+            await self.async_request_refresh()
+
+        self._cancel_unlock_recheck = async_call_later(
+            self.hass, _UNLOCK_RECHECK_SECONDS, _recheck
+        )
+
+    @callback
+    def _async_cancel_unlock_recheck(self) -> None:
+        if self._cancel_unlock_recheck is not None:
+            self._cancel_unlock_recheck()
+            self._cancel_unlock_recheck = None
 
     @property
     def presence_grace_seconds(self) -> int:
@@ -342,9 +378,10 @@ class VanMoofCoordinator(DataUpdateCoordinator[VanMoofData]):
 
     async def async_set_lock(self, *, locked: bool) -> None:
         """Set lock state, then refresh so the lock entity reflects reality."""
-        # Verified against pymoof 0.0.6 source:
-        # LockState.UNLOCKED = 0x00, LOCKED = 0x01, AWAITING_UNLOCK = 0x02.
-        target = LockState.LOCKED if locked else LockState.UNLOCKED
+        # As commands, 1 locks and 2 unlocks. Writing 0 (UNLOCKED) only wakes
+        # the bike and leaves it locked. Same as VanMoofKit and the bike's
+        # firmware (Knight1/vanmoof-s3-decomp, mainware/docs/ble-commands.md).
+        target = LockState.LOCKED if locked else LockState.AWAITING_UNLOCK
         await self._with_client(lambda sx3: sx3.set_lock_state(target))
         await self.async_request_refresh()
 
