@@ -86,7 +86,8 @@
     "abort": {
       "already_configured": "This bike is already set up.",
       "reauth_successful": "The encryption key was updated.",
-      "missing_credentials": "The VanMoof account did not return a valid encryption key and user key ID for this bike."
+      "missing_credentials": "The VanMoof account did not return a valid encryption key and user key ID for this bike.",
+      "not_vanmoof": "This Bluetooth device is not a VanMoof S3/X3."
     }
   },
   "options": {
@@ -133,17 +134,18 @@
       "light": {
         "name": "Light",
         "state": {
-          "off": "Off",
           "auto": "Auto",
-          "on": "On"
+          "on": "Always on",
+          "off": "Off"
         }
       },
       "bell_tone": {
         "name": "Bell tone",
         "state": {
           "bell": "Bell",
-          "boat": "Boat",
-          "party": "Party"
+          "sonar": "Sonar",
+          "party": "Party",
+          "boat": "Foghorn"
         }
       }
     },

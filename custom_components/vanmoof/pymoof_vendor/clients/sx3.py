@@ -1,7 +1,8 @@
 # Vendored from pymoof (quantsini/pymoof), MIT (c) 2022 Henri Bai — see
 # ../LICENSE. Vendored because pymoof's release pins bleak<0.15 / cryptography<37,
 # which conflict with Home Assistant's own versions. Only the two package-internal
-# imports below were changed to relative; the code is otherwise upstream.
+# imports below were changed to relative; the code is otherwise upstream, apart
+# from the marked ha-vanmoof additions.
 from enum import Enum
 
 import bleak.backends.client
@@ -15,6 +16,7 @@ class BellTone(Enum):
     BOAT = 0x18
     PARTY = 0x17
     BELL = 0x16
+    SONAR = 0x0A  # ha-vanmoof addition, missing upstream
 
 
 class LockState(Enum):
@@ -351,7 +353,7 @@ class SX3Client:
         return int(result[0])
 
     async def get_light_mode_value(self) -> int:
-        """Current light mode (raw value; mapping to off/auto/on TBD)."""
+        """Current light mode: 0 = auto, 1 = always on, 2 = off."""
         result = await self._read(
             self._bike_profile.Light.LIGHT_MODE,
         )

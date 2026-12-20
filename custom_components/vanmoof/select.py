@@ -10,15 +10,19 @@ from .coordinator import VanMoofConfigEntry, VanMoofCoordinator
 from .entity import VanMoofEntity
 from .pymoof_vendor.clients.sx3 import BellTone
 
-# Light mode raw value <-> option. This mapping is a best guess and should be
-# confirmed against the bike (select each, watch the light).
-LIGHT_MODES: dict[str, int] = {"off": 0, "auto": 1, "on": 2}
+# Raw LIGHT_MODE value <-> option, in the order the VanMoof app lists them:
+# 0 = auto (light sensor decides), 1 = always on, 2 = off. Same values as
+# SvenTiigi/VanMoofKit's LightMode, and checked on a real S3.
+LIGHT_MODES: dict[str, int] = {"auto": 0, "on": 1, "off": 2}
 LIGHT_MODES_REV = {v: k for k, v in LIGHT_MODES.items()}
 
+# "boat" is the foghorn; the key stays "boat" so existing automations keep
+# working.
 BELL_TONES: dict[str, BellTone] = {
     "bell": BellTone.BELL,
-    "boat": BellTone.BOAT,
+    "sonar": BellTone.SONAR,
     "party": BellTone.PARTY,
+    "boat": BellTone.BOAT,
 }
 BELL_TONES_REV = {tone.value: name for name, tone in BELL_TONES.items()}
 
@@ -64,7 +68,7 @@ class VanMoofAssistSelect(VanMoofEntity, SelectEntity):
 
 
 class VanMoofLightSelect(VanMoofEntity, SelectEntity):
-    """Light mode (off / auto / on)."""
+    """Light mode (auto / always on / off)."""
 
     _attr_translation_key = "light"
     _attr_options = list(LIGHT_MODES)

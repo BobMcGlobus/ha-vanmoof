@@ -86,7 +86,8 @@
     "abort": {
       "already_configured": "Deze fiets is al ingesteld.",
       "reauth_successful": "De encryptiesleutel is bijgewerkt.",
-      "missing_credentials": "Het VanMoof-account heeft geen geldige encryptiesleutel en user key id voor deze fiets teruggegeven."
+      "missing_credentials": "Het VanMoof-account heeft geen geldige encryptiesleutel en user key id voor deze fiets teruggegeven.",
+      "not_vanmoof": "Dit Bluetooth-apparaat is geen VanMoof S3/X3."
     }
   },
   "options": {
@@ -139,17 +140,18 @@
       "light": {
         "name": "Licht",
         "state": {
-          "off": "Uit",
           "auto": "Automatisch",
-          "on": "Aan"
+          "on": "Altijd aan",
+          "off": "Uit"
         }
       },
       "bell_tone": {
         "name": "Beltoon",
         "state": {
           "bell": "Bel",
-          "boat": "Boot",
-          "party": "Party"
+          "sonar": "Sonar",
+          "party": "Party",
+          "boat": "Misthoorn"
         }
       }
     }

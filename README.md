@@ -23,8 +23,8 @@ It exposes:
 - `button.*` — **Refresh**: forces an immediate poll instead of waiting for the
   interval (stays pressable even when the bike is currently unavailable).
   **Bell**: rings the bell/horn (opens a BLE session, so a few seconds' delay).
-- `select.*` — **Assist level** (0-4), **Light** (off/auto/on), **Bell tone**
-  (bell/boat/party).
+- `select.*` — **Assist level** (0-4), **Light** (auto / always on / off),
+  **Bell tone** (bell / sonar / party / foghorn).
 
 Device info carries the frame number (serial), model, and firmware version.
 
@@ -141,6 +141,20 @@ A bike that's out of range (e.g. in the cellar) can't be set up until it's nearb
 
 Verified on real S3 hardware: account login, auto-discovery, connect →
 authenticate → read, and the battery / odometer / speed sensors + lock entity.
+
+Writes, checked on a real S3 by setting each value and watching the bike:
+
+| Control | Checked |
+|---|---|
+| Lock / unlock | ✅ |
+| Light | ✅ Off turns the light off. Auto and Always on both light it in the dark; telling them apart needs daylight (pending). |
+| Assist level | not yet |
+| Bell button | not yet |
+| Bell tone | not yet |
+
+The light values (0 auto, 1 always on, 2 off) are the same ones
+[VanMoofKit](https://github.com/SvenTiigi/VanMoofKit) uses. Versions before
+0.18.0 had them mixed up: *On* actually switched the light off.
 
 Known rough edges:
 

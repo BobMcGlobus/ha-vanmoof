@@ -308,6 +308,11 @@ class VanMoofCoordinator(DataUpdateCoordinator[VanMoofData]):
         if battery >= 100:
             await asyncio.sleep(2)
             battery = await sx3.get_battery_level()
+        # Raw values, so a mapping can be checked against the bike from the log.
+        _LOGGER.debug(
+            "read: lock=%s assist=%s light=%s bell_tone=%s gear=%s battery=%s",
+            lock_state, assist_level, light_mode, bell_tone, gear, battery,
+        )
         return VanMoofData(
             battery=battery,
             distance_km=distance_km,

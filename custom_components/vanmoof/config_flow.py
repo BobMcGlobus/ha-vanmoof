@@ -19,6 +19,7 @@ import voluptuous as vol
 from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
     async_discovered_service_info,
+    async_scanner_by_source,
 )
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -32,7 +33,7 @@ from homeassistant.const import (
     CONF_SCAN_INTERVAL,
     CONF_USERNAME,
 )
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
@@ -66,6 +67,30 @@ from .vanmoof_cloud import (
     bike_label,
     extract_mac,
 )
+
+# S3s advertise as "ES3-<mac>", X3s as "EX3-<mac>".
+_BIKE_NAME_PREFIXES = ("ES3-", "EX3-")
+
+
+@callback
+def is_vanmoof_bike(hass: HomeAssistant, info: BluetoothServiceInfoBleak) -> bool:
+    """Tell whether an advertisement comes from a VanMoof S3/X3.
+
+    The service UUID alone isn't enough. A Bluetooth proxy can report other
+    devices' advertisements under its own address, and then the proxy itself
+    looks like a bike (seen with an ESPHome proxy, which also showed up as an
+    Oral-B toothbrush and a BTHome sensor at the same time).
+    """
+    if SX3_SERVICE_UUID not in info.service_uuids:
+        return False
+    if async_scanner_by_source(hass, info.address) is not None:
+        # That's the address of a Bluetooth adapter or proxy, not a bike.
+        return False
+    name = info.name
+    if not name or name.replace("-", ":").upper() == info.address.upper():
+        # No name heard yet; the service UUID has to do.
+        return True
+    return name.upper().startswith(_BIKE_NAME_PREFIXES)
 
 
 class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -104,6 +129,8 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
         self, discovery_info: BluetoothServiceInfoBleak
     ) -> ConfigFlowResult:
         """Handle a bike found automatically via the manifest matcher."""
+        if not is_vanmoof_bike(self.hass, discovery_info):
+            return self.async_abort(reason="not_vanmoof")
         await self.async_set_unique_id(discovery_info.address)
         self._abort_if_unique_id_configured()
         self._address = discovery_info.address
@@ -372,7 +399,7 @@ class VanMoofConfigFlow(ConfigFlow, domain=DOMAIN):
         for info in async_discovered_service_info(self.hass, connectable=True):
             if info.address in current:
                 continue
-            if SX3_SERVICE_UUID in info.service_uuids:
+            if is_vanmoof_bike(self.hass, info):
                 bikes[info.address] = f"{info.name or 'VanMoof'} ({info.address})"
             else:
                 others[info.address] = f"{info.name or 'Unknown'} ({info.address})"

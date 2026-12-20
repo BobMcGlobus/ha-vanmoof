@@ -86,7 +86,8 @@
     "abort": {
       "already_configured": "Dieses Fahrrad ist bereits eingerichtet.",
       "reauth_successful": "Der Verschlüsselungsschlüssel wurde aktualisiert.",
-      "missing_credentials": "Das VanMoof-Konto hat für dieses Fahrrad keinen gültigen Verschlüsselungsschlüssel und keine gültige User-Key-ID zurückgegeben."
+      "missing_credentials": "Das VanMoof-Konto hat für dieses Fahrrad keinen gültigen Verschlüsselungsschlüssel und keine gültige User-Key-ID zurückgegeben.",
+      "not_vanmoof": "Dieses Bluetooth-Gerät ist kein VanMoof S3/X3."
     }
   },
   "options": {
@@ -139,17 +140,18 @@
       "light": {
         "name": "Licht",
         "state": {
-          "off": "Aus",
           "auto": "Automatik",
-          "on": "An"
+          "on": "Immer an",
+          "off": "Aus"
         }
       },
       "bell_tone": {
         "name": "Klingelton",
         "state": {
           "bell": "Klingel",
-          "boat": "Boot",
-          "party": "Party"
+          "sonar": "Sonar",
+          "party": "Party",
+          "boat": "Nebelhorn"
         }
       }
     }
