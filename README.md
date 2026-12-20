@@ -65,8 +65,10 @@ Click the badge above and install *VanMoof S3/X3*. If your Home Assistant
 doesn't know the repository yet, it offers to add it first.
 
 **HACS (Home Assistant before 2026.11)**
-1. HACS → ⋮ → *Custom repositories* → add `https://github.com/BobMcGlobus/ha-vanmoof`, category *Integration*.
-2. Install *VanMoof S3/X3*, restart HA.
+1. Search for *VanMoof S3/X3* in HACS and install it. If it isn't listed, first
+   add it under ⋮ → *Custom repositories*:
+   `https://github.com/BobMcGlobus/ha-vanmoof`, category *Integration*.
+2. Restart HA.
 
 **Manual**
 Copy `custom_components/vanmoof/` into `<config>/custom_components/`, restart HA.
@@ -141,14 +143,14 @@ A bike that's out of range (e.g. in the cellar) can't be set up until it's nearb
 ## Status & known rough edges
 
 Verified on real S3 hardware: account login, auto-discovery, connect →
-authenticate → read, and the battery / odometer / speed sensors + lock entity.
+authenticate → read, and the battery / odometer / speed sensors.
 
 Writes, checked on a real S3 by setting each value and watching the bike:
 
 | Control | Checked |
 |---|---|
 | Lock | ✅ |
-| Unlock | not yet (did nothing before 0.18.0, see below) |
+| Unlock | ✅ |
 | Light (auto / always on / off) | ✅ |
 | Assist level | ✅ |
 | Bell button | ✅ |
@@ -245,8 +247,8 @@ Weekly resets Monday, monthly/yearly on the 1st by default (tunable per meter).
   `pymoof_vendor/` (MIT, upstream quantsini/pymoof) and uses HA's own `bleak`
   and `cryptography`. Nothing is pip-installed. To refresh it, re-copy those
   files from upstream and re-point the two package-internal imports.
-- **Availability is automatic.** When the bike is out of range, the poll fails
-  and all entities go `unavailable` via `CoordinatorEntity`. No extra code.
-- **Idempotent setup.** `unique_id` is the MAC. Consider `get_frame_number()`
-  (no auth needed) as a stabler unique id, and to validate the connection
-  inside the config flow before creating the entry.
+- **Out of range.** When a poll fails, most entities go `unavailable`. Battery
+  and gear keep their last value for two hours, odometer and frame number until
+  Home Assistant restarts, and *last update* even after that.
+- **One entry per bike.** The `unique_id` is the address the bike advertises
+  on, so the same bike can't be added twice.
